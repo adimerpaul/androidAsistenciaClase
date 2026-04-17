@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/payment_report_item.dart';
+import '../services/payment_share_service.dart';
 import '../viewmodels/payment_view_model.dart';
 import '../widgets/summary_card.dart';
 
@@ -20,6 +21,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
     symbol: 'Bs ',
     decimalDigits: 2,
   );
+  final PaymentShareService _paymentShareService = PaymentShareService();
 
   @override
   void initState() {
@@ -39,6 +41,75 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
     );
     if (picked != null) {
       await viewModel.loadPaymentsForWeek(picked);
+    }
+  }
+
+  Future<void> _handleAction(String action, PaymentReportItem item) async {
+    final PaymentViewModel paymentViewModel = context.read<PaymentViewModel>();
+
+    if (action == 'annul') {
+      if (item.payment.anulado) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ese pago ya esta anulado.')),
+        );
+        return;
+      }
+
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: const Text('Anular pago'),
+            content: Text(
+              'Se anulara el pago ${item.payment.id} de ${item.student.nombreCompleto}. Deseas continuar?',
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Anular'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (confirmed != true) {
+        return;
+      }
+
+      await paymentViewModel.annulPayment(item.payment.id!);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pago anulado correctamente.')),
+      );
+      return;
+    }
+
+    if (action == 'whatsapp') {
+      try {
+        await _paymentShareService.sharePaymentPdfToWhatsapp(item);
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Se genero el PDF y se envio a WhatsApp.'),
+          ),
+        );
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
     }
   }
 
@@ -104,6 +175,7 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
                           items: viewModel.weeklyPayments,
                           dateFormat: _dateFormat,
                           currencyFormat: _currencyFormat,
+                          onActionSelected: _handleAction,
                         ),
                 ),
               ),
@@ -120,11 +192,13 @@ class _PaymentReportTable extends StatelessWidget {
     required this.items,
     required this.dateFormat,
     required this.currencyFormat,
+    required this.onActionSelected,
   });
 
   final List<PaymentReportItem> items;
   final DateFormat dateFormat;
   final NumberFormat currencyFormat;
+  final Future<void> Function(String action, PaymentReportItem item) onActionSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -136,21 +210,59 @@ class _PaymentReportTable extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: DataTable(
         columns: const <DataColumn>[
+          DataColumn(label: Text('Opciones')),
           DataColumn(label: Text('ID')),
           DataColumn(label: Text('Fecha pago')),
-          DataColumn(label: Text('Descripción')),
+          DataColumn(label: Text('Descripcion')),
           DataColumn(label: Text('Estudiante')),
           DataColumn(label: Text('Monto')),
+          DataColumn(label: Text('Estado')),
         ],
         rows: items
             .map(
               (PaymentReportItem item) => DataRow(
                 cells: <DataCell>[
+                  DataCell(
+                    PopupMenuButton<String>(
+                      tooltip: 'Opciones',
+                      onSelected: (String value) => onActionSelected(value, item),
+                      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                        PopupMenuItem<String>(
+                          value: 'annul',
+                          enabled: !item.payment.anulado,
+                          child: const Text('Anular monto'),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'whatsapp',
+                          child: Text('Enviar PDF por WhatsApp'),
+                        ),
+                      ],
+                      child: const Icon(Icons.more_vert),
+                    ),
+                  ),
                   DataCell(Text('${item.payment.id ?? ''}')),
                   DataCell(Text(dateFormat.format(item.payment.fechaPago))),
                   DataCell(Text(item.payment.descripcion)),
                   DataCell(Text(item.student.nombreCompleto)),
-                  DataCell(Text(currencyFormat.format(item.payment.monto))),
+                  DataCell(
+                    Text(
+                      currencyFormat.format(item.payment.monto),
+                      style: TextStyle(
+                        decoration:
+                            item.payment.anulado ? TextDecoration.lineThrough : null,
+                        color: item.payment.anulado ? Colors.red : null,
+                      ),
+                    ),
+                  ),
+                  DataCell(
+                    Text(
+                      item.payment.anulado ? 'Anulado' : 'Vigente',
+                      style: TextStyle(
+                        color: item.payment.anulado ? Colors.red : Colors.green,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             )

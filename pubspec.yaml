@@ -40,6 +40,9 @@ dependencies:
   latlong2: ^0.9.1
   fl_chart: ^1.1.1
   geolocator: ^14.0.2
+  path_provider: ^2.1.5
+  pdf: ^3.11.3
+  whatsapp_share2: ^2.1.1
 
 dev_dependencies:
   flutter_test:
@@ -51,6 +54,10 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+
+dependency_overrides:
+  whatsapp_share2:
+    path: third_party/whatsapp_share2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

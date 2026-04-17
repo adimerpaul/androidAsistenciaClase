@@ -26,7 +26,7 @@ class DatabaseService {
     final String path = join(dbPath, 'asistencia_app.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (Database db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -54,6 +54,7 @@ class DatabaseService {
             descripcion TEXT NOT NULL,
             estudiante_id INTEGER NOT NULL,
             monto REAL NOT NULL,
+            anulado INTEGER NOT NULL DEFAULT 0,
             FOREIGN KEY(estudiante_id) REFERENCES estudiante(id) ON DELETE CASCADE
           )
         ''');
@@ -67,6 +68,13 @@ class DatabaseService {
             FOREIGN KEY(estudiante_id) REFERENCES estudiante(id) ON DELETE CASCADE
           )
         ''');
+      },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE pagos ADD COLUMN anulado INTEGER NOT NULL DEFAULT 0',
+          );
+        }
       },
     );
   }
@@ -109,6 +117,16 @@ class DatabaseService {
     return db.insert('pagos', payment.toMap());
   }
 
+  Future<int> annulPayment(int paymentId) async {
+    final Database db = await database;
+    return db.update(
+      'pagos',
+      <String, Object?>{'anulado': 1},
+      where: 'id = ?',
+      whereArgs: <Object?>[paymentId],
+    );
+  }
+
   Future<List<PaymentReportItem>> getPaymentsBetween(
     DateTime start,
     DateTime end,
@@ -122,6 +140,7 @@ class DatabaseService {
         pagos.descripcion,
         pagos.estudiante_id,
         pagos.monto,
+        pagos.anulado,
         estudiante.id AS s_id,
         estudiante.carnet_identidad,
         estudiante.nombre_completo,
@@ -220,7 +239,7 @@ class DatabaseService {
       '''
       SELECT estudiante.materia, COALESCE(SUM(pagos.monto), 0) AS total
       FROM estudiante
-      LEFT JOIN pagos ON pagos.estudiante_id = estudiante.id
+      LEFT JOIN pagos ON pagos.estudiante_id = estudiante.id AND pagos.anulado = 0
       GROUP BY estudiante.materia
       ORDER BY estudiante.materia ASC
       ''',

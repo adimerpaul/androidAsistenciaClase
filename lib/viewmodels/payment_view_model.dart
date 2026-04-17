@@ -25,6 +25,11 @@ class PaymentViewModel extends ChangeNotifier {
     await loadPaymentsForWeek(_selectedDate);
   }
 
+  Future<void> annulPayment(int paymentId) async {
+    await _databaseService.annulPayment(paymentId);
+    await loadPaymentsForWeek(_selectedDate);
+  }
+
   Future<void> loadPaymentsForWeek(DateTime date) async {
     _selectedDate = date;
     _isLoading = true;
@@ -40,7 +45,8 @@ class PaymentViewModel extends ChangeNotifier {
       ..addAll(result);
     _weekTotal = result.fold<double>(
       0,
-      (double value, PaymentReportItem item) => value + item.payment.monto,
+      (double value, PaymentReportItem item) =>
+          value + (item.payment.anulado ? 0 : item.payment.monto),
     );
 
     _isLoading = false;

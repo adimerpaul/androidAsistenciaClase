@@ -5,6 +5,7 @@ class Payment {
     required this.descripcion,
     required this.estudianteId,
     required this.monto,
+    this.anulado = false,
   });
 
   final int? id;
@@ -12,6 +13,7 @@ class Payment {
   final String descripcion;
   final int estudianteId;
   final double monto;
+  final bool anulado;
 
   Map<String, Object?> toMap() {
     return <String, Object?>{
@@ -20,6 +22,7 @@ class Payment {
       'descripcion': descripcion,
       'estudiante_id': estudianteId,
       'monto': monto,
+      'anulado': anulado ? 1 : 0,
     };
   }
 
@@ -30,6 +33,7 @@ class Payment {
       descripcion: map['descripcion'] as String,
       estudianteId: map['estudiante_id'] as int,
       monto: (map['monto'] as num).toDouble(),
+      anulado: ((map['anulado'] as num?) ?? 0) == 1,
     );
   }
 }
