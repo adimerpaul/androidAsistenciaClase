@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/payment_report_item.dart';
 import '../services/payment_share_service.dart';
@@ -91,17 +92,43 @@ class _PaymentReportPageState extends State<PaymentReportPage> {
       return;
     }
 
-    if (action == 'whatsapp') {
+    if (action == 'pdf') {
       try {
-        await _paymentShareService.sharePaymentPdfToWhatsapp(item);
+        final file = await _paymentShareService.savePaymentPdfToDocuments(item);
+        await _paymentShareService.openPdfFile(file);
         if (!mounted) {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Se genero el PDF y se envio a WhatsApp.'),
+          SnackBar(
+            content: Text('PDF guardado y abierto: ${file.path}'),
           ),
         );
+      } catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+      return;
+    }
+
+    if (action == 'whatsapp_url') {
+      try {
+        final Uri whatsappUri = _paymentShareService.buildWhatsappUrl(item);
+        final bool launched = await launchUrl(
+          whatsappUri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (!launched && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No se pudo abrir la URL de WhatsApp.'),
+            ),
+          );
+        }
       } catch (error) {
         if (!mounted) {
           return;
@@ -233,8 +260,12 @@ class _PaymentReportTable extends StatelessWidget {
                           child: const Text('Anular monto'),
                         ),
                         const PopupMenuItem<String>(
-                          value: 'whatsapp',
-                          child: Text('Enviar PDF por WhatsApp'),
+                          value: 'pdf',
+                          child: Text('Descargar PDF'),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'whatsapp_url',
+                          child: Text('Abrir WhatsApp por URL'),
                         ),
                       ],
                       child: const Icon(Icons.more_vert),

@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:intl/intl.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:whatsapp_share2/whatsapp_share2.dart';
 
 import '../models/payment_report_item.dart';
 
@@ -61,7 +61,7 @@ class PaymentShareService {
       ),
     );
 
-    final Directory directory = await _getShareDirectory();
+    final Directory directory = await _getDocumentsDirectory();
     final String fileName =
         'pago_${item.payment.id ?? DateTime.now().millisecondsSinceEpoch}.pdf';
     final File file = File(p.join(directory.path, fileName));
@@ -69,34 +69,55 @@ class PaymentShareService {
     return file;
   }
 
-  Future<void> sharePaymentPdfToWhatsapp(PaymentReportItem item) async {
+  Future<File> savePaymentPdfToDocuments(PaymentReportItem item) async {
+    return generatePaymentPdf(item);
+  }
+
+  Future<void> openPdfFile(File file) async {
+    final OpenResult result = await OpenFilex.open(file.path);
+    if (result.type != ResultType.done) {
+      throw Exception('No se pudo abrir el PDF en el dispositivo.');
+    }
+  }
+
+  Uri buildWhatsappUrl(PaymentReportItem item) {
     final String phone = _normalizeBoliviaPhone(item.student.celularPapa);
     if (phone.isEmpty) {
       throw Exception('El celular del papa no es valido.');
     }
 
-    final bool installed = await WhatsappShare.isInstalled() ?? false;
-    if (!installed) {
-      throw Exception('WhatsApp no esta instalado en este dispositivo.');
-    }
+    final String message =
+        'Hola, le comparto el aviso del pago de ${item.student.nombreCompleto}. '
+        'Fecha: ${_dateFormat.format(item.payment.fechaPago)}. '
+        'Monto: ${_currencyFormat.format(item.payment.monto)}. '
+        'Estado: ${item.payment.anulado ? 'ANULADO' : 'VIGENTE'}.';
 
-    final File pdfFile = await generatePaymentPdf(item);
-    await WhatsappShare.shareFile(
-      phone: phone,
-      filePath: <String>[pdfFile.path],
-      text:
-          'Adjunto comprobante de pago de ${item.student.nombreCompleto}. Estado: ${item.payment.anulado ? 'ANULADO' : 'VIGENTE'}.',
+    return Uri.parse(
+      'https://wa.me/$phone?text=${Uri.encodeComponent(message)}',
     );
   }
 
-  Future<Directory> _getShareDirectory() async {
+  Future<Directory> _getDocumentsDirectory() async {
     if (Platform.isAndroid) {
       final Directory? externalDirectory = await getExternalStorageDirectory();
       if (externalDirectory != null) {
-        return externalDirectory;
+        final Directory documentsDirectory = Directory(
+          p.join(externalDirectory.path, 'documentos_pago'),
+        );
+        if (!await documentsDirectory.exists()) {
+          await documentsDirectory.create(recursive: true);
+        }
+        return documentsDirectory;
       }
     }
-    return getTemporaryDirectory();
+
+    final Directory documentsDirectory = await getApplicationDocumentsDirectory();
+    final Directory paymentDirectory =
+        Directory(p.join(documentsDirectory.path, 'documentos_pago'));
+    if (!await paymentDirectory.exists()) {
+      await paymentDirectory.create(recursive: true);
+    }
+    return paymentDirectory;
   }
 
   String _normalizeBoliviaPhone(String rawPhone) {
