@@ -157,10 +157,7 @@ class DatabaseService {
       WHERE pagos.fecha_pago BETWEEN ? AND ?
       ORDER BY pagos.fecha_pago DESC
       ''',
-      <Object?>[
-        start.toIso8601String(),
-        end.toIso8601String(),
-      ],
+      <Object?>[start.toIso8601String(), end.toIso8601String()],
     );
 
     return result.map((Map<String, Object?> row) {
@@ -187,7 +184,26 @@ class DatabaseService {
     return db.insert('asistencia', record.toMap());
   }
 
-  Future<List<AttendanceReportItem>> getAttendanceByStudent(int studentId) async {
+  Future<AttendanceRecord?> getLatestAttendanceByStudent(int studentId) async {
+    final Database db = await database;
+    final List<Map<String, Object?>> result = await db.query(
+      'asistencia',
+      where: 'estudiante_id = ?',
+      whereArgs: <Object?>[studentId],
+      orderBy: 'fecha_asistencia DESC',
+      limit: 1,
+    );
+
+    if (result.isEmpty) {
+      return null;
+    }
+
+    return AttendanceRecord.fromMap(result.first);
+  }
+
+  Future<List<AttendanceReportItem>> getAttendanceByStudent(
+    int studentId,
+  ) async {
     final Database db = await database;
     final List<Map<String, Object?>> result = await db.rawQuery(
       '''
@@ -235,15 +251,13 @@ class DatabaseService {
 
   Future<Map<String, double>> getPaymentTotalsBySubject() async {
     final Database db = await database;
-    final List<Map<String, Object?>> result = await db.rawQuery(
-      '''
+    final List<Map<String, Object?>> result = await db.rawQuery('''
       SELECT estudiante.materia, COALESCE(SUM(pagos.monto), 0) AS total
       FROM estudiante
       LEFT JOIN pagos ON pagos.estudiante_id = estudiante.id AND pagos.anulado = 0
       GROUP BY estudiante.materia
       ORDER BY estudiante.materia ASC
-      ''',
-    );
+      ''');
 
     return Map<String, double>.fromEntries(
       result.map(
@@ -257,22 +271,18 @@ class DatabaseService {
 
   Future<Map<String, int>> getAttendanceTotalsByStudent() async {
     final Database db = await database;
-    final List<Map<String, Object?>> result = await db.rawQuery(
-      '''
+    final List<Map<String, Object?>> result = await db.rawQuery('''
       SELECT estudiante.nombre_completo, COUNT(asistencia.id) AS total
       FROM estudiante
       LEFT JOIN asistencia ON asistencia.estudiante_id = estudiante.id
       GROUP BY estudiante.id
       ORDER BY total DESC, estudiante.nombre_completo ASC
-      ''',
-    );
+      ''');
 
     return Map<String, int>.fromEntries(
       result.map(
-        (Map<String, Object?> row) => MapEntry(
-          row['nombre_completo'] as String,
-          row['total'] as int,
-        ),
+        (Map<String, Object?> row) =>
+            MapEntry(row['nombre_completo'] as String, row['total'] as int),
       ),
     );
   }

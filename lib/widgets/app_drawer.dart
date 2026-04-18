@@ -12,13 +12,17 @@ class AppDrawer extends StatelessWidget {
 
   static const List<({String title, IconData icon})> items =
       <({String title, IconData icon})>[
-    (title: 'Estudiantes', icon: Icons.people_alt_outlined),
-    (title: 'Registrar pagos', icon: Icons.payments_outlined),
-    (title: 'Consultar pagos', icon: Icons.receipt_long_outlined),
-    (title: 'Registrar asistencia', icon: Icons.fact_check_outlined),
-    (title: 'Consultar asistencia', icon: Icons.history_edu_outlined),
-    (title: 'Gráficos', icon: Icons.bar_chart_outlined),
-  ];
+        (title: 'Estudiantes', icon: Icons.people_alt_outlined),
+        (title: 'Registrar pagos', icon: Icons.payments_outlined),
+        (title: 'Consultar pagos', icon: Icons.receipt_long_outlined),
+        (title: 'Registrar asistencia', icon: Icons.fact_check_outlined),
+        (
+          title: 'Registrar asistencia rápida',
+          icon: Icons.qr_code_scanner_outlined,
+        ),
+        (title: 'Consultar asistencia', icon: Icons.history_edu_outlined),
+        (title: 'Gráficos', icon: Icons.bar_chart_outlined),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +42,9 @@ class AppDrawer extends StatelessWidget {
                   Text(
                     'ISTIME Asistencia',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   const Text(

@@ -46,7 +46,7 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
-        debugShowCheckedModeBanner: false,
+        // debugShowCheckedModeBanner: false,
         title: 'ISTIME Asistencia',
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
